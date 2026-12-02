@@ -7,7 +7,7 @@
 <div class="top"><a class="back" href="index.html">← 처음으로</a><span class="brand">야외봉사 서론</span></div>
 <section class="hero"><h1>방문 장소 관리</h1><p>지도에서 장소를 눌러 재방과 성서 연구 기록을 개인적으로 관리하세요.</p></section>
 <div class="stats"><span class="stat"><i class="dot blue"></i>재방 <b id="count-return">0</b></span><span class="stat"><i class="dot green"></i>성서 연구 <b id="count-study">0</b></span><span class="stat">전체 <b id="count-all">0</b></span></div>
-<div class="map-search" role="search"><form id="address-search-form"><input id="address-search-input" type="search" placeholder="주소 또는 장소 검색 (예: 서울시 강남구 역삼동)" aria-label="주소 또는 장소 검색"><button class="btn primary" id="address-search-btn" type="submit">검색</button></form><div id="address-search-status" class="search-status" aria-live="polite"></div><div id="address-search-results" class="search-results"></div></div><div class="map-wrap"><div id="map"></div><div class="hint">지도를 눌러 장소를 추가하세요. 기존 핀을 누르면 기록을 확인하거나 수정할 수 있습니다. ‘내 위치 찾기’를 누르면 현재 위치로 지도가 이동합니다.</div></div>
+<div class="map-search" role="search"><form id="address-search-form"><input id="address-search-input" type="search" placeholder="주소 또는 장소명 입력 (예: 서울역, 강남구 역삼동)" aria-label="주소 또는 장소 검색"><button class="btn primary" id="address-search-btn" type="submit">Google 지도에서 검색</button></form><div id="address-search-status" class="search-status" aria-live="polite"></div><div id="address-search-results" class="search-results"></div></div><div class="map-wrap"><div id="map"></div><div class="hint">지도는 장소 기록을 표시하는 용도로 사용합니다. 주소나 장소 검색은 위 검색창에서 Google 지도를 열어 이용하세요. 위치를 등록하려면 이 지도를 눌러 핀을 추가하세요.</div></div>
 <div class="toolbar"><button class="btn primary" id="add-btn">＋ 장소 추가</button><button class="btn" id="my-location-btn">◎ 내 위치 찾기</button><button class="btn" id="export-btn">백업 내보내기</button><button class="btn" id="import-btn">백업 가져오기</button><input type="file" id="import-file" accept="application/json" hidden></div>
 <section class="records"><h2>등록한 장소</h2><div class="filters"><button class="filter active" data-filter="all">전체</button><button class="filter" data-filter="return">재방</button><button class="filter" data-filter="study">성서 연구</button></div><div id="record-list"></div></section>
 <p class="footer">기록은 이 기기의 브라우저에만 저장됩니다. 브라우저 데이터 삭제, 시크릿 모드 사용 또는 기기 변경 시 기록이 사라질 수 있으므로 정기적으로 백업 파일을 저장해 주세요. 지도 타일은 OpenStreetMap에서 인터넷으로 불러옵니다. 길 안내는 네이버 지도 앱이 설치된 기기에서 실행됩니다.</p>
@@ -35,31 +35,15 @@
  function openForm(place){selectedId=place?place.id:null;pending=place?{lat:place.lat,lng:place.lng}:{...pending};$('modal-title').textContent=place?'장소 기록 수정':'방문 장소 등록';$('person').value=place?.person||'';$('kind').value=place?.kind||'return';$('address').value=place?.address||'';$('note').value=place?.note||'';$('next-date').value=place?.nextDate||'';$('coords').textContent='위치: '+pending.lat.toFixed(6)+', '+pending.lng.toFixed(6);$('modal').classList.add('open');setTimeout(()=>$('person').focus(),50)}
  function closeForm(){$('modal').classList.remove('open')}
  let searchMarker=null;
- $('address-search-form').onsubmit=async e=>{
+ $('address-search-form').onsubmit=e=>{
   e.preventDefault();
   const q=$('address-search-input').value.trim();
-  const status=$('address-search-status'), results=$('address-search-results'), btn=$('address-search-btn');
+  const status=$('address-search-status');
   if(!q){status.textContent='검색할 주소나 장소명을 입력해 주세요.';return}
-  btn.disabled=true;btn.textContent='검색 중…';status.textContent='주소를 찾고 있습니다.';results.innerHTML='';
-  try{
-   const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&accept-language=ko&q='+encodeURIComponent(q);
-   const response=await fetch(url,{headers:{'Accept':'application/json'}});
-   if(!response.ok)throw new Error('검색 서비스에 연결하지 못했습니다.');
-   const data=await response.json();
-   if(!data.length){status.textContent='검색 결과가 없습니다. 동·도로명 주소나 장소명을 조금 더 구체적으로 입력해 보세요.';return}
-   status.textContent='검색 결과 '+data.length+'건입니다. 원하는 장소를 선택하세요.';
-   results.innerHTML=data.map((item,i)=>'<button type="button" class="search-result" data-result="'+i+'">'+escapeHtml(item.display_name)+'</button>').join('');
-   results.querySelectorAll('[data-result]').forEach(button=>button.onclick=()=>{
-    const item=data[Number(button.dataset.result)], point=L.latLng(Number(item.lat),Number(item.lon));
-    map.setView(point,17);
-    if(searchMarker)map.removeLayer(searchMarker);
-    searchMarker=L.marker(point).addTo(map).bindPopup('<b>검색한 위치</b><br>'+escapeHtml(item.display_name)).openPopup();
-    pending={lat:point.lat,lng:point.lng};
-    status.textContent='선택한 위치로 이동했습니다. 장소를 등록하려면 지도에서 위치를 확인한 뒤 ‘장소 추가’를 누르세요.';
-    results.innerHTML='';
-   });
-  }catch(err){status.textContent='주소 검색에 실패했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'}
-  finally{btn.disabled=false;btn.textContent='검색'}
+  const url='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+  window.open(url,'_blank','noopener,noreferrer');
+  status.textContent='Google 지도에서 검색을 열었습니다. 장소를 확인한 뒤 이 페이지의 지도에서 해당 위치를 눌러 방문 기록을 등록해 주세요.';
+  $('address-search-results').innerHTML='';
  };
  let myLocationMarker=null,myLocationAccuracy=null;
  map.on('click',e=>{pending={lat:e.latlng.lat,lng:e.latlng.lng};openForm(null)});
