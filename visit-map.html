@@ -7,7 +7,7 @@
 <div class="top"><a class="back" href="index.html">← 처음으로</a><span class="brand">야외봉사 서론</span></div>
 <section class="hero"><h1>방문 장소 관리</h1><p>지도에서 장소를 눌러 재방과 성서 연구 기록을 개인적으로 관리하세요.</p></section>
 <div class="stats"><span class="stat"><i class="dot blue"></i>재방 <b id="count-return">0</b></span><span class="stat"><i class="dot green"></i>성서 연구 <b id="count-study">0</b></span><span class="stat">전체 <b id="count-all">0</b></span></div>
-<div class="map-search" role="search"><form id="address-search-form"><input id="address-search-input" type="search" placeholder="주소 또는 장소명 입력 (예: 서울역, 강남구 역삼동)" aria-label="주소 또는 장소 검색"><button class="btn primary" id="address-search-btn" type="submit">네이버 지도에서 검색</button></form><div id="address-search-status" class="search-status" aria-live="polite"></div><div id="address-search-results" class="search-results"></div></div><div class="map-wrap"><div id="map"></div><div class="hint">지도는 장소 기록을 표시하는 용도로 사용합니다. 주소나 장소 검색은 위 검색창에서 네이버 지도를 열어 이용하세요. 위치를 등록하려면 이 지도를 눌러 핀을 추가하세요.</div></div>
+<div class="map-search" role="search"><form id="address-search-form"><input id="address-search-input" type="search" placeholder="주소 또는 장소명 입력 (예: 서울역, 강남구 역삼동)" aria-label="주소 또는 장소 검색"><button class="btn primary" id="address-search-btn" type="submit">지도에서 찾기</button><button class="btn" id="naver-search-btn" type="button">네이버 지도 열기</button></form><div id="address-search-status" class="search-status" aria-live="polite"></div><div id="address-search-results" class="search-results"></div></div><div class="map-wrap"><div id="map"></div><div class="hint">주소 검색은 OpenStreetMap의 Nominatim으로 처리하며, 결과 위치는 잠시 지도에 표시됩니다. 검색 데이터 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>. 장소 기록을 등록하려면 지도를 눌러 핀을 추가하세요.</div></div>
 <div class="toolbar"><button class="btn primary" id="add-btn">＋ 장소 추가</button><button class="btn" id="my-location-btn">◎ 내 위치 찾기</button><button class="btn" id="export-btn">백업 내보내기</button><button class="btn" id="import-btn">백업 가져오기</button><input type="file" id="import-file" accept="application/json" hidden></div>
 <section class="records"><h2>등록한 장소</h2><div class="filters"><button class="filter active" data-filter="all">전체</button><button class="filter" data-filter="return">재방</button><button class="filter" data-filter="study">성서 연구</button></div><div id="record-list"></div></section>
 <p class="footer">기록은 이 기기의 브라우저에만 저장됩니다. 브라우저 데이터 삭제, 시크릿 모드 사용 또는 기기 변경 시 기록이 사라질 수 있으므로 정기적으로 백업 파일을 저장해 주세요. 지도 타일은 OpenStreetMap에서 인터넷으로 불러옵니다. 길 안내는 네이버 지도 앱이 설치된 기기에서 실행됩니다.</p>
@@ -38,16 +38,57 @@
  $('visit-entries').onclick=e=>{if(e.target.classList.contains('remove-entry')){const entries=readVisitEntries();const index=[...$('visit-entries').querySelectorAll('.remove-entry')].indexOf(e.target);if(entries.length===1){alert('만남 기록은 최소 한 개가 필요합니다.');return}entries.splice(index,1);renderVisitEntries(entries)}};
  function readVisitEntries(){return [...$('visit-entries').querySelectorAll('.visit-entry')].map(el=>({date:el.querySelector('.entry-date').value,note:el.querySelector('.entry-note').value.trim(),nextDate:el.querySelector('.entry-next-date').value}))}
  function closeForm(){$('modal').classList.remove('open')}
- let searchMarker=null;
- $('address-search-form').onsubmit=e=>{
-  e.preventDefault();
+ let searchMarker=null,searchMarkerTimer=null,geocodeRequest=null,lastGeocodeAt=0;
+ const geocodeCache=new Map();
+ function showSearchResult(result){
+  const lat=Number(result.lat),lng=Number(result.lon);
+  if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
+  if(searchMarkerTimer)clearTimeout(searchMarkerTimer);
+  if(searchMarker)map.removeLayer(searchMarker);
+  const label=result.display_name||$('address-search-input').value.trim();
+  searchMarker=L.marker([lat,lng],{title:'주소 검색 결과'}).addTo(map).bindPopup('<b>검색 위치</b><br>'+escapeHtml(label)).openPopup();
+  map.setView([lat,lng],Math.max(map.getZoom(),16));
+  searchMarkerTimer=setTimeout(()=>{if(searchMarker){map.removeLayer(searchMarker);searchMarker=null}},60000);
+ }
+ $('naver-search-btn').onclick=()=>{
   const q=$('address-search-input').value.trim();
-  const status=$('address-search-status');
+  if(!q){$('address-search-status').textContent='검색할 주소나 장소명을 입력해 주세요.';return}
+  window.open('https://map.naver.com/p/search/'+encodeURIComponent(q),'_blank','noopener,noreferrer');
+ };
+ $('address-search-form').onsubmit=async e=>{
+  e.preventDefault();
+  const q=$('address-search-input').value.trim(),status=$('address-search-status'),results=$('address-search-results'),button=$('address-search-btn');
   if(!q){status.textContent='검색할 주소나 장소명을 입력해 주세요.';return}
-  const url='https://map.naver.com/p/search/'+encodeURIComponent(q);
-  window.open(url,'_blank','noopener,noreferrer');
-  status.textContent='네이버 지도에서 검색을 열었습니다. 장소를 확인한 뒤 이 페이지의 지도에서 해당 위치를 눌러 방문 기록을 등록해 주세요.';
-  $('address-search-results').innerHTML='';
+  if(geocodeRequest)geocodeRequest.abort();
+  const request=new AbortController();geocodeRequest=request;
+  button.disabled=true;status.textContent='주소를 찾는 중…';results.replaceChildren();
+  try{
+   let matches=geocodeCache.get(q.toLocaleLowerCase());
+   if(!matches){
+    const wait=Math.max(0,1100-(Date.now()-lastGeocodeAt));
+    if(wait)await new Promise(resolve=>setTimeout(resolve,wait));
+    if(request.signal.aborted)return;
+    lastGeocodeAt=Date.now();
+    const params=new URLSearchParams({q,format:'jsonv2',addressdetails:'0',limit:'5','accept-language':'ko'});
+    const response=await fetch('https://nominatim.openstreetmap.org/search?'+params.toString(),{headers:{'Accept':'application/json'},signal:request.signal});
+    if(!response.ok)throw new Error('geocoder');
+    matches=await response.json();geocodeCache.set(q.toLocaleLowerCase(),matches);
+   }
+   if(request.signal.aborted)return;
+   if(!matches.length){status.textContent='검색 결과가 없습니다. 도로명 주소나 동 이름을 더 구체적으로 입력해 보세요.';return}
+   status.textContent=matches.length===1?'검색 위치를 지도에 표시했습니다.':'검색 결과 '+matches.length+'개 중 장소를 선택해 주세요.';
+   if(matches.length===1)showSearchResult(matches[0]);
+   matches.forEach((item,index)=>{
+    const option=document.createElement('button');option.type='button';option.className='search-result';option.textContent=item.display_name||'검색 결과 '+(index+1);
+    option.onclick=()=>{showSearchResult(item);status.textContent='선택한 검색 위치를 지도에 표시했습니다.'};
+    results.append(option);
+   });
+  }catch(error){
+   if(error.name==='AbortError')return;
+   status.textContent='주소를 찾지 못했습니다. 잠시 후 다시 시도하거나 네이버 지도에서 검색해 주세요.';
+  }finally{
+   if(geocodeRequest===request)button.disabled=false;
+  }
  };
  let myLocationMarker=null,myLocationAccuracy=null;
  map.on('click',e=>{pending={lat:e.latlng.lat,lng:e.latlng.lng};openForm(null)});
