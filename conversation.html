@@ -171,7 +171,7 @@ const verseImageAlt=isDogScentTopic?'개가 냄새로 정보를 얻는 모습을
 const verseRefBlock=isDogScentTopic?'':'<div class="ref">'+(t.verseCaption||t.ref)+'</div>';
 const verseRefQuestion=t.afterVerseRef?'<p class="discussion-question">'+t.afterVerseRef+'</p>':'';
 const dogScentBlock=isDogScentTopic?`<section class="dog-scent-content"><p>연구가들에 따르면, 개는 냄새를 맡아서 다른 개의 나이와 성별과 기분을 알아낼 수 있습니다. 훈련받은 개는 폭발물이나 마약도 찾아낼 수 있습니다. 사람은 주변 상황을 파악하는 데 주로 시각에 의존하지만 개는 후각을 사용해 정보를 얻습니다. 즉 코로 세상을 ‘보는’ 것입니다.</p><p><strong>생각해 보십시오:</strong> 개는 사람보다 후각이 수천 배에서 수십만 배 이상 뛰어납니다. 미국 국립 표준 기술 연구소의 보고서에 의하면 개는 “특정 혼합물의 경우, 1조분의 몇 정도밖에 안 되는 비율로 섞여 있는 성분도 분간해 낼 수 있습니다. 이것은 올림픽 경기용 수영장의 물에 티스푼 4분의 1가량의 설탕을 넣은 것을 감지해 내는 것과 마찬가지입니다.”</p><p class="discussion-question"><strong>어떻게 생각하십니까?</strong> 개의 후각은 진화된 것입니까? 아니면 설계된 것입니까?</p></section>`:'';
-const linksBlock=isDogScentTopic?'':`${linksBlock}`;
+const linksBlock='';
 const extraVerseBlock=(t.extraVerses||[]).map(v=>`<div class="verse-label">함께 살펴볼 성구</div><button class="verse-image-button extra-verse-image" type="button" aria-label="${v.ref} 성구 이미지 크게 보기"><img class="verse-image" src="${verseImageSrc(v)}" alt="${v.ref} 한국어와 중국어 성구 이미지"><span class="zoom-hint">눌러서 크게 보기 ↗</span></button><div class="ref">${v.caption||v.ref}</div>`).join('');
 const followup=t.followup?'<p class="discussion-question">'+t.followup+'</p>':(t.id==='meaningful-life'?'<p class="discussion-question">어떻게 영적 필요를 채울 수 있을까요?</p>':'');
 const beforeVerse=t.id==='free-bible-study'?'<p class="discussion-question">그러면 성서가 다른 책들과 다른 특별한 이유가 무엇입니까?</p>':'';
